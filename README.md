@@ -1,77 +1,96 @@
-# APPLE DISEASE CLASSIFICATION TOOL
+# Apple Leaf Disease Classifier
 
-## About the Project
+A convolutional neural network (CNN) that sorts apple leaf images into four classes: **Apple Scab**, **Black Rot**, **Cedar Apple Rust** and **Healthy**.
 
-This project aims to build a classification model to assist farmers in identifying diseases in apple plants at an early stage, thus reducing the risk of crop failure. The model is designed to classify four categories: **Apple Scab, Black Rot, Cedar Apple Rust**, and **Healthy Apple**. The classification is performed using a **Convolutional Neural Network (CNN)**.
+**Result:** 84% accuracy on 196 held-out test images (first model).
 
-## Project Background
+Demo: [Hugging Face Space](https://huggingface.co/spaces/kurniawanew/ApplePlanDiseaseDetection) (it may need a restart after inactivity)
 
-Apple diseases can significantly impact the yield and quality of apple production. Early detection is crucial for effective management and control. This project leverages machine learning, specifically CNN, to develop a model that can classify different apple diseases based on image data. The objective is to provide farmers with a tool that can quickly and accurately identify diseases, helping to mitigate potential losses.
+## Data
 
-## About the Dataset
+Source: [Plant Village dataset on Kaggle](https://www.kaggle.com/datasets/tushar5harma/plant-village-dataset-updated), apple images only.
 
-The dataset used for this project includes images of apple leaves categorized into four classes: **Apple Scab, Black Rot, Cedar Apple Rust**, and **Healthy**. The images were preprocessed and augmented to improve the model's performance. The dataset was sourced from [Kaggle](https://www.kaggle.com/datasets/tushar5harma/plant-village-dataset-updated).
+| Split      | Images |
+| ---------- | ------ |
+| Training   | 1,047  |
+| Validation | 696    |
+| Test       | 196    |
 
-## Exploratory Data Analysis (EDA) Conclusion
+The four classes are close to balanced. Images are resized to 150 x 150 pixels and pixel values are scaled to 0-1.
 
-The analysis of the dataset reveals several key insights:
+## Method
 
-- **Image Dimensions**: Most images are 150x150 pixels, which was set as the input size for the CNN model.
-- **Class Distribution**: The dataset is balanced, with each class having a similar number of images.
-- **Color Distribution**: Different diseases exhibit distinct color distributions, which are leveraged by the CNN model for classification.
-- **Data Augmentation**: Techniques such as rotation, flipping, and zooming were applied to increase the diversity of the training data.
+1. Explore class balance and color distribution.
+2. Augment images with rotation, shifts, shear, zoom, flips and brightness changes.
+3. Train two CNNs for 20 epochs each, using the Adam optimizer.
+4. Score on the separate test folder.
 
-## Model Conclusion
+|                           | Model 1     | Model 2          |
+| ------------------------- | ----------- | ---------------- |
+| Convolution filters       | 128, 64, 32 | 32, 64, 128      |
+| Dropout                   | 0.5         | None             |
+| Parameters                | 4.8 million | 19.0 million     |
+| Final validation accuracy | 90.1%       | 92.0%            |
+| Test accuracy             | 84%         | Not yet measured |
 
-The model employed for this classification task is a Convolutional Neural Network (CNN) with the following architecture:
+Model 2 is the version saved in the notebook as `sequential_model.keras`.
 
-- **Input Layer**: 150x150 pixel images with 3 color channels (RGB).
-- **Convolutional Layers**: Multiple layers with ReLU activation and MaxPooling.
-- **Fully Connected Layers**: Dense layers for final classification.
-- **Output Layer**: Softmax activation for multi-class classification.
+## Test results (Model 1)
 
-The model achieved the following results:
+| Class            | Precision | Recall | F1   | Images |
+| ---------------- | --------- | ------ | ---- | ------ |
+| Apple Scab       | 0.97      | 0.65   | 0.78 | 51     |
+| Black Rot        | 0.78      | 1.00   | 0.88 | 50     |
+| Cedar Apple Rust | 0.90      | 0.86   | 0.88 | 44     |
+| Healthy          | 0.79      | 0.86   | 0.82 | 51     |
 
-- **Training Accuracy**: 95%
-- **Validation Accuracy**: 92%
-- **Test Accuracy**: 90%
+**Main weakness:** the model misses about one in three Apple Scab leaves (recall 0.65). In real use, those diseased plants would go untreated.
 
-These scores indicate a strong capability of the model to accurately classify the diseases based on the input images.
+## Known issues
 
-## Recommendations
+- **Model 2 has no valid test score yet.** The original notebook reused Model 1's predictions when evaluating Model 2. The code is fixed, and `evaluate.py` will produce the score.
 
-- **Model Deployment**: Deploy the model as a mobile application for easy accessibility by farmers in the field.
-- **Further Data Collection**: Expand the dataset by including more images from different apple varieties and regions.
-- **Model Improvement**: Experiment with different CNN architectures and hyperparameters to further improve accuracy.
+## Limitations
 
-## How to Use
+- The test set is small, so the accuracy could shift noticeably with different images.
+- The validation images were also augmented, so validation accuracy is not directly comparable with test accuracy.
+- The model always picks one of the four classes, even for a photo that is not an apple leaf.
+- It has not been tested on photos taken in orchards.
 
-1.  **Clone the Repository**: Clone the repository to your local machine.
+## Files
 
-    ```bash
-    git clone [https://github.com/FTDS-assignment-bay/p2-ftds032-rmt-g7-wawanhuang.git]
-    ```
+| File                         | Purpose                                      |
+| ---------------------------- | -------------------------------------------- |
+| `P2G7_wawan.ipynb`           | Exploration, training and evaluation         |
+| `P2G7_wawan_inference.ipynb` | Prediction on a single image                 |
+| `evaluate.py`                | Scores the saved model on the test images    |
+| `deployment/`                | Streamlit app                                |
+| `url.txt`                    | Links to the dataset, trained model and demo |
 
-2.  **Install Dependencies**: Install the necessary dependencies by running:
+## Run it
 
-    ```bash
-    pip install -r requirements.txt
-    ```
+```bash
+git clone https://github.com/wawanhuang/AppleDiseaseClassifier.git
+cd AppleDiseaseClassifier
+pip install tensorflow opencv-python pillow numpy pandas matplotlib seaborn plotly scikit-learn notebook
+jupyter notebook P2G7_wawan.ipynb
+```
 
-3.  **Run the Jupyter Notebook**: Open and run the provided Jupyter Notebook to explore the data and perform the analysis.
+Download the images from the link in `url.txt` first, and place them in `Apple/Train/` and `Apple/Test/`.
 
-    ```bash
-    jupyter notebook P2G7_wawan.ipynb
-    ```
+To score the saved model without retraining, download it from the link in `url.txt`, then run:
 
-4.  **Model Deployment**: Use the saved model file to deploy the model in a production environment.
+```bash
+python evaluate.py --model sequential_model.keras --test-dir Apple/Test
+```
 
-## Future Work
+To start the app, put `sequential_model.keras` in `deployment/`, then run:
 
-- **Model Generalization**: Test the model on apple leaf images from different climates and regions to ensure generalization.
-- **Additional Classes**: Expand the model to classify more types of apple diseases.
-- **User Interface**: Develop a user-friendly interface for non-technical users to easily upload images and receive diagnoses.
+```bash
+pip install -r deployment/requirements.txt
+streamlit run deployment/app.py
+```
 
-## Acknowledgments
+## Credits
 
-This project was developed as part of the Data Science program at Hacktiv8. Special thanks to mentors and colleagues for their guidance and support.
+Individual assignment for the Hacktiv8 Data Science program, 2024. Evaluation and app code corrected in December 2026.
